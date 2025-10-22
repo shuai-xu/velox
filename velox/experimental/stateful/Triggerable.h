@@ -27,7 +27,15 @@ template<typename K, typename N>
 class Triggerable {
  public:
   virtual void onEventTime(
-      std::shared_ptr<TimerHeapInternalTimer<K, N>> timer) = 0;
+      std::shared_ptr<TimerHeapInternalTimer<K, N>> timer) {
+    VELOX_UNSUPPORTED(
+        "onEventTime is not implemented in this Triggerable");
+}
+
+  virtual void onProcessingTime(long timestamp) {
+    VELOX_UNSUPPORTED(
+        "onProcessingTime is not implemented in this Triggerable");
+  }
 };
 
 } // namespace facebook::velox::stateful

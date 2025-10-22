@@ -15,9 +15,9 @@
  */
 #pragma once
 
-#include <velox/experimental/stateful/InternalPriorityQueue.h>
-#include <velox/experimental/stateful/TimerHeapInternalTimer.h>
-#include <velox/experimental/stateful/Triggerable.h>
+#include "velox/experimental/stateful/InternalPriorityQueue.h"
+#include "velox/experimental/stateful/TimerHeapInternalTimer.h"
+#include "velox/experimental/stateful/Triggerable.h"
 
 namespace facebook::velox::stateful {
 
@@ -40,7 +40,6 @@ class InternalTimerService {
   }
 
   void deleteProcessingTimeTimer(K key, N ns, long time) {
-    eventTimeTimersQueue_.remove(std::make_shared<TimerHeapInternalTimer<K, N>>(time, key, ns));
   }
 
   long currentWatermark() {

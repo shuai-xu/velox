@@ -55,6 +55,7 @@
 #include "velox/experimental/stateful/WindowAggregator.h"
 #include "velox/experimental/stateful/WindowJoin.h"
 #include "velox/experimental/stateful/GroupWindowAggregator.h"
+#include "velox/experimental/stateful/StreamFileWriter.h"
 #include "velox/experimental/stateful/window/GroupWindowAggsHandler.h"
 #include "velox/experimental/stateful/StreamKeyedOperator.h"
 #include "velox/experimental/stateful/rank/RowTimeDeduplicateRanker.h"
@@ -241,6 +242,23 @@ StatefulOperatorPtr StatefulPlanner::nodeToStatefulOperator(
     return std::make_unique<StreamKeyedOperator>(
         std::move(op),
         std::move(keySelector),
+        std::move(targets));
+  } else if (
+      auto fileWriterNode =
+          std::dynamic_pointer_cast<const StreamFileWriterNode>(statefulNode->node())) {
+    return std::make_unique<StreamFileWriter>(
+        std::move(op),
+        fileWriterNode->bucketCheckInterval(),
+        nullptr, // TODO: use bucket builder
+        nullptr, // TODO: use operator state store
+        nullptr, // TODO: use processing time service
+        fileWriterNode->partitionKeys(),
+        fileWriterNode->hasPartitionCommitPolicy(),
+        fileWriterNode->partitionCommitTrigger(),
+        fileWriterNode->partitionCommitDelay(),
+        fileWriterNode->partitionTimeExtractKind(),
+        fileWriterNode->partitionTimeExtractorPattern(),
+        fileWriterNode->partitionTimeExtractorFormatter(),
         std::move(targets));
   }
 
@@ -448,6 +466,14 @@ std::unique_ptr<exec::Operator> StatefulPlanner::nodeToOperator(
         std::make_unique<AggsHandleFunction>(), // TODO: not complete yet
         aggsHandlerNode->generateUpdateBefore(),
         aggsHandlerNode->needRetraction());
+  } else if (
+    auto fileWriterNode =
+        std::dynamic_pointer_cast<const StreamFileWriterNode>(planNode)) {
+    // TODO: use actual file writer operator
+    return std::make_unique<EmptyOperator>(
+        opId.fetch_add(1),
+        ctx,
+        fileWriterNode);
   } else {
     std::unique_ptr<exec::Operator> extended;
     extended = exec::Operator::fromPlanNode(ctx, opId.fetch_add(1), planNode);

@@ -60,6 +60,8 @@ class RowTimeDeduplicateRanker : public exec::Operator, public KeyedProcessFunct
   void close() override;
 
  private:
+  RowVectorPtr addRowKind(RowVectorPtr input);
+
   std::shared_ptr<ValueState<uint32_t, long, RowVectorPtr>> state_;
   long minRetentionTime_;
   int rowtimeIndex_;

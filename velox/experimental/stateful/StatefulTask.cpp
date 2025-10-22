@@ -147,7 +147,7 @@ void StatefulTask::initializeState() {
 
 void StatefulTask::snapshotState() {
   // TODO: this is a synchronous call now, maybe need to use async.
-  operatorChain_->snapshotState();
+  operatorChain_->snapshotState(0);
 }
 
 void StatefulTask::notifyCheckpointComplete(long checkpointId) {

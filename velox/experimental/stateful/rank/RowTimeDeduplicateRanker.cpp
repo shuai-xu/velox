@@ -16,6 +16,8 @@
 #include "velox/experimental/stateful/rank/RowTimeDeduplicateRanker.h"
 #include "velox/vector/DictionaryVector.h"
 
+#include <iostream>
+
 namespace facebook::velox::stateful {
 
 RowTimeDeduplicateRanker::RowTimeDeduplicateRanker(
@@ -38,6 +40,7 @@ RowTimeDeduplicateRanker::RowTimeDeduplicateRanker(
       generateUpdateBefore_(generateUpdateBefore),
       generateInsert_(generateInsert),
       keepLastRow_(keepLastRow) {
+  std::cout << "RowTimeDeduplicateRanker " << rowtimeIndex_ << " " << keepLastRow_ << std::endl;
 }
 
 void RowTimeDeduplicateRanker::open(StreamOperatorStateHandler* stateHandler) {
@@ -73,9 +76,11 @@ RowVectorPtr RowTimeDeduplicateRanker::processElements(uint32_t key, RowVectorPt
     }
   }
   if (outputIndex >= 0) {
-    RowVectorPtr output = std::dynamic_pointer_cast<RowVector>(input->slice(outputIndex, 1));
+    output = std::dynamic_pointer_cast<RowVector>(input->slice(outputIndex, 1));
     state_->update(key, State::VOID_NAMESPACE, output);
   }
+  output = addRowKind(output);
+  std::cout << "RowTimeDeduplicateRanker " << outputIndex << " " << output->toString(0) << std::endl;
   return output;
 }
 
@@ -83,5 +88,35 @@ void RowTimeDeduplicateRanker::close() {
   exec::Operator::close();
   state_->clear();
   state_.reset();
+}
+
+RowVectorPtr RowTimeDeduplicateRanker::addRowKind(RowVectorPtr input) {
+  if (!input) {
+    return nullptr;
+  }
+  std::vector<VectorPtr> children = input->children();
+
+  auto& originalType = input->type()->asRow();
+  std::vector<std::shared_ptr<const Type>> newTypes = originalType.children();
+  std::vector<std::string> newNames = originalType.names();
+
+  newTypes.push_back(std::make_shared<const TinyintType>());
+  newNames.push_back("_sys_row_kind");
+
+  auto newRowType = ROW(std::move(newNames), std::move(newTypes));
+
+  children.push_back(std::make_shared<ConstantVector<int8_t>>(
+      pool(),
+      1,
+      false,
+      newRowType->childAt(newRowType->size() - 1),
+      0));
+  return std::make_shared<RowVector>(
+      pool(),
+      newRowType,
+      input->nulls(),
+      input->size(),
+      children,
+      input->getNullCount().value_or(0));
 }
 } // namespace facebook::velox::stateful

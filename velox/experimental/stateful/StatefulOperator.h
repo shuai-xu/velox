@@ -17,6 +17,7 @@
 
 #include "velox/exec/Operator.h"
 #include "velox/experimental/stateful/CombinedWatermarkStatus.h"
+#include "velox/experimental/stateful/StreamElement.h"
 #include "velox/experimental/stateful/state/StateBackend.h"
 #include "velox/experimental/stateful/state/StreamOperatorStateHandler.h"
 
@@ -48,9 +49,9 @@ class StatefulOperator {
 
   void initializeState(StateBackend* stateBackend);
 
-  void snapshotState();
+  virtual void snapshotState(long checkpointId);
 
-  void notifyCheckpointComplete(long checkpointId);
+  virtual void notifyCheckpointComplete(long checkpointId);
 
   void notifyCheckpointAborted(long checkpointId);
 
@@ -82,7 +83,11 @@ class StatefulOperator {
  protected:
   void pushOutput(RowVectorPtr output);
   void pushWatermark(long timestamp, int index);
+  void pushToTask(StreamElementPtr output);
   virtual void processWatermarkInternal(long timestamp) {}
+  long currentWatermark() {
+    return combinedWatermarkStatus_->getCombinedWatermark();
+  }
 
   virtual int numInputs() const {
     return 1;

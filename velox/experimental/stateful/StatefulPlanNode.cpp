@@ -74,6 +74,7 @@ void StatefulPlanNode::registerSerDe() {
   registry.Register("StreamTopNNode", StreamTopNNode::create);
   registry.Register("GroupAggsHandlerNode", GroupAggsHandlerNode::create);
   registry.Register("GroupAggregationNode", GroupAggregationNode::create);
+  registry.Register("StreamFileWriterNode", StreamFileWriterNode::create);
 }
 
 const std::vector<core::PlanNodePtr>& WatermarkAssignerNode::sources() const {
@@ -531,6 +532,56 @@ core::PlanNodePtr GroupAggregationNode::create(const folly::dynamic& obj, void* 
       planNodeId,
       aggregation,
       keySelectorSpec,
+      outputType);
+}
+
+const std::vector<core::PlanNodePtr>& StreamFileWriterNode::sources() const {
+  return kEmptySources;
+}
+
+folly::dynamic StreamFileWriterNode::serialize() const {
+  auto obj = core::PlanNode::serialize();
+  obj["bucketCheckInterval"] = bucketCheckInterval_;
+  obj["partitionKeys"] = ISerializable::serialize(partitionKeys_);
+  obj["hasPartitionCommitPolicy"] = hasPartitionCommitPolicy_;
+  obj["partitionCommitTrigger"] = partitionCommitTrigger_;
+  obj["partitionCommitDelay"] = partitionCommitDelay_;
+  obj["partitionTimeExtractKind"] = partitionTimeExtractKind_;
+  obj["partitionTimeExtractorPattern"] = partitionTimeExtractorPattern_;
+  obj["partitionTimeExtractorFormatter"] = partitionTimeExtractorFormatter_;
+  obj["outputType"] = outputType_->serialize();
+  return obj;
+}
+
+void StreamFileWriterNode::addDetails(std::stringstream& stream) const {
+  stream << "bucketCheckInterval: " << bucketCheckInterval_;
+  stream << ", partitionKeys: " << partitionKeys_.size();
+  stream << ", output: " << outputType_->toString();
+}
+
+// static
+core::PlanNodePtr StreamFileWriterNode::create(const folly::dynamic& obj, void* context) {
+  auto planNodeId = obj["id"].asString();
+  auto bucketCheckInterval = obj["bucketCheckInterval"].asInt();
+  auto partitionKeys = ISerializable::deserialize<std::vector<std::string>>(
+      obj["partitionKeys"], context);
+  auto hasPartitionCommitPolicy = obj["hasPartitionCommitPolicy"].asBool();
+  auto partitionCommitTrigger = obj["partitionCommitTrigger"].asString();
+  auto partitionCommitDelay = obj["partitionCommitDelay"].asInt();
+  auto partitionTimeExtractKind = obj["partitionTimeExtractKind"].asString();
+  auto partitionTimeExtractorPattern = obj["partitionTimeExtractorPattern"].asString();
+  auto partitionTimeExtractorFormatter = obj["partitionTimeExtractorFormatter"].asString();
+  auto outputType = ISerializable::deserialize<RowType>(obj["outputType"]);
+  return std::make_shared<const StreamFileWriterNode>(
+      planNodeId,
+      bucketCheckInterval,
+      partitionKeys,
+      hasPartitionCommitPolicy,
+      partitionCommitTrigger,
+      partitionCommitDelay,
+      partitionTimeExtractKind,
+      partitionTimeExtractorPattern,
+      partitionTimeExtractorFormatter,
       outputType);
 }
 

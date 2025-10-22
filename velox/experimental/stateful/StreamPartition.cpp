@@ -81,11 +81,6 @@ void StreamPartition::getOutput() {
   input_.reset();
 }
 
-void StreamPartition::pushToTask(StreamElementPtr output) {
-  auto task = std::static_pointer_cast<StatefulTask>(op()->operatorCtx()->driverCtx()->task);
-  task->addOutput(std::move(output));
-}
-
 // These methods are copied from LocalPartition.cpp, maybe we can refactor
 // them to reuse the code in LocalPartition.cpp.
 void StreamPartition::prepareForInput(RowVectorPtr& input) {

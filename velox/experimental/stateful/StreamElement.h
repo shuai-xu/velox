@@ -16,16 +16,19 @@
 #pragma once
 
 #include "velox/core/PlanNode.h"
+#include <set>
 
 namespace facebook::velox::stateful {
 
 class StreamElement {
  public:
-  StreamElement(std::string nodeId) : nodeId_(std::move(nodeId)) {}
+  StreamElement(const std::string& nodeId) : nodeId_(nodeId) {}
 
   virtual bool isWatermark() = 0;
 
   virtual bool isRecord() = 0;
+
+  virtual bool isPartitionInfo() = 0;
 
   const std::string nodeId() const {
     return nodeId_;
@@ -40,7 +43,7 @@ using StreamElementPtr = std::shared_ptr<StreamElement>;
 
 class Watermark :  public StreamElement {
  public:
-  Watermark(std::string nodeId, long timestamp)
+  Watermark(const std::string& nodeId, long timestamp)
       : StreamElement(nodeId), timestamp_(timestamp) {}
 
   long timestamp() const {
@@ -55,27 +58,31 @@ class Watermark :  public StreamElement {
     return false;
   }
 
+  bool isPartitionInfo() override {
+    return false;
+  }
+
  private:
   const long timestamp_;
 };
 
 class StreamRecord :  public StreamElement {
  public:
-  StreamRecord(std::string nodeId, RowVectorPtr record)
+  StreamRecord(const std::string& nodeId, RowVectorPtr record)
       : StreamElement(nodeId),
         record_(std::move(record)),
         timestamp_(-1),
         hasTimestamp_(false),
         key_(-1) {}
 
-  StreamRecord(std::string nodeId, RowVectorPtr record, long timestamp)
+  StreamRecord(const std::string& nodeId, RowVectorPtr record, long timestamp)
       : StreamElement(nodeId),
         record_(std::move(record)),
         timestamp_(timestamp),
         hasTimestamp_(true),
         key_(-1) {}
 
-  StreamRecord(std::string nodeId, int key, RowVectorPtr record)
+  StreamRecord(const std::string& nodeId, int key, RowVectorPtr record)
       : StreamElement(nodeId),
         record_(std::move(record)),
         timestamp_(-1),
@@ -102,6 +109,10 @@ class StreamRecord :  public StreamElement {
     return true;
   }
 
+  bool isPartitionInfo() override {
+    return false;
+  }
+
   bool hasTimestamp() const {
     return hasTimestamp_;
   }
@@ -112,4 +123,54 @@ class StreamRecord :  public StreamElement {
   bool hasTimestamp_ = false;
   const int key_;
 };
+
+class PartitionCommitInfo :  public StreamElement {
+ public:
+  PartitionCommitInfo(
+      const std::string& nodeId,
+      long checkpointId,
+      int taskId,
+      int numberOfTasks,
+      std::set<std::string>& partitions)
+      : StreamElement(nodeId),
+        checkpointId_(checkpointId),
+        taskId_(taskId),
+        numberOfTasks_(numberOfTasks),
+        partitions_(partitions) {}
+
+  long checkpointId() const {
+    return checkpointId_;
+  }
+
+  int taskId() const {
+    return taskId_;
+  }
+
+  int numberOfTasks() const {
+    return numberOfTasks_;
+  }
+
+  const std::set<std::string>& partitions() const {
+    return partitions_;
+  }
+
+  bool isWatermark() override {
+    return false;
+  }
+
+  bool isRecord() override {
+    return false;
+  }
+
+  bool isPartitionInfo() override {
+    return true;
+  }
+
+ private:
+  const long checkpointId_;
+  const int taskId_;
+  const int numberOfTasks_;
+  const std::set<std::string> partitions_;
+};
+
 } // namespace facebook::velox::stateful

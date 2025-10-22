@@ -17,6 +17,7 @@
 #include "velox/connectors/nexmark/NexmarkConnector.h"
 #include "velox/vector/VectorPrinter.h"
 
+#include <iostream>
 namespace facebook::velox::connector::nexmark {
 
 folly::dynamic NexmarkTableHandle::serialize() const {
@@ -87,9 +88,13 @@ std::optional<RowVectorPtr> NexmarkDataSource::next(
   const size_t outputRows = std::min(size, (splitEnd_ - splitOffset_));
   auto pair = nexmarkGenerator_->nextBatch(outputRows);
   auto [outputVector, maxWallclockTimestamp] = std::move(pair);
+  auto sizeBefore = splitOffset_;
   splitOffset_ += outputVector->size();
   completedRows_ += outputVector->size();
   completedBytes_ += outputVector->retainedSize();
+  if (splitOffset_ / 100000 != sizeBefore / 100000) {
+    std::cout << "NexmarkDataSource generate " << splitOffset_ << std::endl;
+  }
 
   // Wait until reach the max wallclock timestamp.
   auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(

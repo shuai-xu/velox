@@ -15,7 +15,6 @@
  */
 #include "velox/experimental/stateful/StatefulOperator.h"
 #include "velox/experimental/stateful/StatefulTask.h"
-#include "velox/experimental/stateful/StreamElement.h"
 
 #include <iostream>
 
@@ -64,8 +63,7 @@ void StatefulOperator::getOutput() {
 void StatefulOperator::pushOutput(RowVectorPtr output) {
   if (targets_.empty()) {
     auto outNodeId = operator_->planNodeId();
-    auto task = std::static_pointer_cast<StatefulTask>(operator_->operatorCtx()->driverCtx()->task);
-    task->addOutput(std::make_shared<StreamRecord>(outNodeId, std::move(output)));
+    pushToTask(std::make_shared<StreamRecord>(outNodeId, std::move(output)));
     return;
   }
   for (int i = 0; i < targets_.size() - 1; i++) {
@@ -83,8 +81,7 @@ void StatefulOperator::pushWatermark(long timestamp, int index) {
   if (targets_.empty()) {
     if (!isSink()) {
       auto outNodeId = operator_->planNodeId();
-      auto task = std::static_pointer_cast<StatefulTask>(operator_->operatorCtx()->driverCtx()->task);
-      task->addOutput(std::make_shared<Watermark>(outNodeId, timestamp));
+      pushToTask(std::make_shared<Watermark>(outNodeId, timestamp));
     }
     return;
   }
@@ -125,7 +122,7 @@ void StatefulOperator::initializeState(StateBackend* stateBackend) {
   }
 }
 
-void StatefulOperator::snapshotState() {
+void StatefulOperator::snapshotState(long checkpointId) {
   stateHandler_->snapshotState();
   auto snapshotable = dynamic_cast<Snapshotable*>(op().get());
   if (snapshotable) {
@@ -133,7 +130,7 @@ void StatefulOperator::snapshotState() {
     snapshotable->snapshot(0, 0, CheckpointOptions::defaultOptions());
   }
   for (auto& target : targets_) {
-    target->snapshotState();
+    target->snapshotState(checkpointId);
   }
 }
 
@@ -161,4 +158,8 @@ void StatefulOperator::notifyCheckpointAborted(long checkpointId) {
   }
 }
 
+void StatefulOperator::pushToTask(StreamElementPtr output) {
+  auto task = std::static_pointer_cast<StatefulTask>(op()->operatorCtx()->driverCtx()->task);
+  task->addOutput(std::move(output));
+}
 } // namespace facebook::velox::stateful

@@ -795,4 +795,88 @@ class GroupAggregationNode : public core::PlanNode {
   const RowTypePtr outputType_;
 };
 
+class StreamFileWriterNode : public core::PlanNode {
+ public:
+  StreamFileWriterNode(
+      const core::PlanNodeId& id,
+      long bucketCheckInterval,
+      const std::vector<std::string>& partitionKeys,
+      bool hasPartitionCommitPolicy,
+      const std::string& partitionCommitTrigger,
+      long partitionCommitDelay,
+      const std::string& partitionTimeExtractKind,
+      const std::string& partitionTimeExtractorPattern,
+      const std::string& partitionTimeExtractorFormatter,
+      const RowTypePtr& outputType) :
+        PlanNode(id),
+        bucketCheckInterval_(bucketCheckInterval),
+        partitionKeys_(partitionKeys),
+        hasPartitionCommitPolicy_(hasPartitionCommitPolicy),
+        partitionCommitTrigger_(partitionCommitTrigger),
+        partitionCommitDelay_(partitionCommitDelay),
+        partitionTimeExtractKind_(partitionTimeExtractKind),
+        partitionTimeExtractorPattern_(partitionTimeExtractorPattern),
+        partitionTimeExtractorFormatter_(partitionTimeExtractorFormatter),
+        outputType_(std::move(outputType)) {}
+
+  const RowTypePtr& outputType() const override {
+    return outputType_;
+  }
+
+  long bucketCheckInterval() const {
+    return bucketCheckInterval_;
+  }
+
+  const std::vector<std::string>& partitionKeys() const {
+    return partitionKeys_;
+  }
+
+  bool hasPartitionCommitPolicy() const {
+    return hasPartitionCommitPolicy_;
+  }
+
+  const std::string& partitionCommitTrigger() const {
+    return partitionCommitTrigger_;
+  }
+
+  long partitionCommitDelay() const {
+    return partitionCommitDelay_;
+  }
+
+  const std::string& partitionTimeExtractKind() const {
+    return partitionTimeExtractKind_;
+  }
+
+  const std::string& partitionTimeExtractorPattern() const {
+    return partitionTimeExtractorPattern_;
+  }
+
+  const std::string& partitionTimeExtractorFormatter() const {
+    return partitionTimeExtractorFormatter_;
+  }
+
+  const std::vector<core::PlanNodePtr>& sources() const override;
+
+  std::string_view name() const override {
+    return "StreamFileWriter";
+  }
+
+  folly::dynamic serialize() const override;
+
+  static core::PlanNodePtr create(const folly::dynamic& obj, void* context);
+
+ private:
+  void addDetails(std::stringstream& stream) const override;
+
+  long bucketCheckInterval_;
+  const std::vector<std::string> partitionKeys_;
+  bool hasPartitionCommitPolicy_;
+  const std::string partitionCommitTrigger_;
+  long partitionCommitDelay_;
+  const std::string partitionTimeExtractKind_;
+  const std::string partitionTimeExtractorPattern_;
+  const std::string partitionTimeExtractorFormatter_;
+  const RowTypePtr outputType_;
+};
+
 } // namespace facebook::velox::stateful

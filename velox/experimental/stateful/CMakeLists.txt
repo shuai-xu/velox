@@ -15,6 +15,7 @@
 add_subdirectory(agg)
 add_subdirectory(join)
 add_subdirectory(rank)
+add_subdirectory(sink)
 add_subdirectory(state)
 add_subdirectory(window)
 add_subdirectory(udf)
@@ -35,6 +36,7 @@ velox_add_library(
   LocalWindowAggregator.cpp
   WindowAggregator.cpp
   GroupWindowAggregator.cpp
+  StreamFileWriter.cpp
   WatermarkAssigner.cpp)
 
 velox_link_libraries(
@@ -43,6 +45,7 @@ velox_link_libraries(
   velox_stateful_agg
   velox_stateful_join
   velox_stateful_rank
+  velox_stateful_sink
   velox_stateful_state
   velox_stateful_window
   velox_stateful_udf

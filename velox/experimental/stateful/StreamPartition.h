@@ -39,8 +39,6 @@ class StreamPartition : public StatefulOperator {
   }
 
  private:
-  void pushToTask(StreamElementPtr output);
-
   void prepareForInput(RowVectorPtr& input);
 
   void allocateIndexBuffers(const std::vector<vector_size_t>& sizes);
